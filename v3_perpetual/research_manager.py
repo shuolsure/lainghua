@@ -92,14 +92,21 @@ class BacktestEngineV3:
 class ResearchManager:
     def __init__(self, data_filename="511090_30年国债ETF_hfq.csv"):
         self.base_dir = os.path.dirname(os.path.abspath(__file__))
-        # 向上寻找项目根目录的 day 文件夹
         data_path = os.path.join(os.path.dirname(self.base_dir), "day", data_filename)
         self.df = pd.read_csv(data_path)
+        # --- 数据预检 ---
+        self._preflight_check()
         self.df['close'], self.df['high'], self.df['low'] = self.df['收盘']*100, self.df['最高']*100, self.df['最低']*100
         self.results_dir = os.path.join(self.base_dir, "results")
         self.kb_path = os.path.join(self.base_dir, "knowledge_base.md")
         if not os.path.exists(self.results_dir): os.makedirs(self.results_dir)
         self.dates = self.df['日期'].tolist()
+
+    def _preflight_check(self):
+        required = ['日期', '开盘', '收盘', '最高', '最低']
+        missing = [col for col in required if col not in self.df.columns]
+        if missing:
+            raise ValueError(f"数据源缺失核心列: {missing}。请检查 CSV 格式。")
 
     def _validate_sop(self, sid, logic, insight):
         if sid == "00_BENCH": return
