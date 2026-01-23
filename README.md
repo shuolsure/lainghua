@@ -53,4 +53,13 @@
 *   **右侧**: 追踪利润，随利润厚度线性扩张止盈容忍度。
 
 ---
+## 🤖 AI Assistant Onboarding (新助手必读)
+
+本项目通过 **`.gemini/LAB_GUIDELINES.md`** 固化了所有量化研究经验。
+如果你是第一次接手此项目的 AI：
+1.  **读取指南**：请优先阅读 `.gemini/LAB_GUIDELINES.md` 以了解 SOP 标准。
+2.  **尊重历史**：`v3_perpetual/results/` 下的 JSON 文件是不可篡改的实验结果。
+3.  **遵循规范**：新实验必须通过 `ResearchManager` 中的 `_validate_sop` 门禁。
+
+---
 *Powered by Gemini 量化研究助手*
