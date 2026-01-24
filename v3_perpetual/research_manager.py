@@ -7,8 +7,9 @@ import inspect
 
 # --- 1. 永续回测引擎 ---
 class BacktestEngineV3:
-    def __init__(self, df, config, params=None):
+    def __init__(self, df, config, params=None, aux_df=None):
         self.df = df.copy()
+        self.aux_df = aux_df.copy() if aux_df is not None else None
         self.config = config 
         self.params = params or {
             "n_units": 20, "unit_size": 20000, "grid_step": 0.015,
@@ -27,6 +28,12 @@ class BacktestEngineV3:
         tr = (self.df['high'] - self.df['low']).abs()
         self.df['ATR'] = tr.rolling(10).mean()
         
+        # --- Aux Data Pre-calc ---
+        aux_map = {}
+        if self.aux_df is not None:
+            aux_s3 = (self.aux_df['close'] - self.aux_df['close'].shift(3)) / self.aux_df['close'].shift(3)
+            aux_map = dict(zip(self.aux_df['日期'], aux_s3))
+        
         active_units = []
         for i in range(len(self.df)):
             p_close, date = self.df['close'].iloc[i], self.df['日期'].iloc[i]
@@ -38,22 +45,36 @@ class BacktestEngineV3:
             eff_asym = self.config.get("asymmetric_purify") or (self.config.get("regime_switch") and is_strong)
             eff_fiss = self.config.get("profit_fission") or (self.config.get("regime_switch") and is_strong)
 
+            # [Logic] Correlation Filter (Exp 07)
+            skip_entry = False
+            if self.config.get("correlation_filter"):
+                aux_val = aux_map.get(date, 0)
+                if aux_val < -0.003: skip_entry = True
+
             if self.config.get("global_safety") and len(active_units) >= 15 and s20 < -0.01:
                 for _ in range(min(5, len(active_units))):
                     u = active_units.pop(-1)
                     self.total_cash += u['shares'] * p_close
                     self.logs.append({"date": date, "uid": u['id'], "type": "EXIT", "price": round(p_close, 3), "msg": "触发全局断路器强制减仓。", "inventory": len(active_units)})
 
-            if len(active_units) < self.params["n_units"] and self.total_cash >= self.params["unit_size"]:
-                if s3 < -0.006: self.add_unit(p_close, date, f"观测到S3短期超跌({s3*100:.1f}%)，符合左侧埋伏信号，开启新线程进场。", active_units, eff_fiss)
+            if len(active_units) < self.params["n_units"] and self.total_cash >= self.params["unit_size"] and not skip_entry:
+                if s3 < -0.006: 
+                    if self.config.get("correlation_filter") and aux_map.get(date, 0) < -0.003:
+                         self.logs.append({"date": date, "uid": -1, "type": "SKIP", "price": round(p_close, 3), "msg": f"触发相关性过滤：10Y债同步下跌({aux_map.get(date)*100:.2f}%)，判定为系统性风险，放弃左侧接飞刀。", "inventory": len(active_units)})
+                    else:
+                        self.add_unit(p_close, date, f"观测到S3短期超跌({s3*100:.1f}%)，符合左侧埋伏信号，开启新线程进场。", active_units, eff_fiss)
                 elif eff_chase and s5 > 0.01: self.add_unit(p_close, date, f"观测到S5强动能突破({s5*100:.1f}%)，符合右侧突击信号，追涨入场。", active_units, eff_fiss)
             
-            # --- [SLOT 5: Custom Experimental Plugin] ---
-            # 支持高度定制化的插件逻辑（用于后续 100 轮中的特殊实验）
-            if self.config.get("custom_plugin"):
-                # 在此插入特定的、无法被通用开关覆盖的逻辑
-                pass
+            # --- Unit Life Cycle Management ---
+            mv = 0
+            for u in list(active_units):
                 curr_mv = u['shares'] * p_close
+                
+                # [SLOT 5: Custom Plugin Hook]
+                if self.config.get("custom_plugin"):
+                    # Reserved for logic that overrides standard behavior
+                    pass 
+
                 if u['status'] == "BUYING":
                     step = (atr * 1.2 / p_close) if self.config.get("atr_grid") else self.params["grid_step"]
                     if p_close < u['avg_cost'] * (1 - step) and self.total_cash >= self.params["unit_size"]:
@@ -67,6 +88,7 @@ class BacktestEngineV3:
                             u['shares'] = self.params["unit_size"]/p_close; u['buy_count'] = 1
                             self.logs.append({"date": date, "uid": u['id'], "type": "PURIFY", "price": round(p_close, 3), "msg": "回归成本线提纯回收本金。", "inventory": len(active_units)})
                         u['status'] = "PROFITING"; u['max_mv'] = u['shares'] * p_close
+                
                 if u['status'] == "PROFITING":
                     u['max_mv'] = max(u['max_mv'], curr_mv)
                     profit = (curr_mv / self.params["unit_size"]) - 1
@@ -76,7 +98,9 @@ class BacktestEngineV3:
                             self.total_cash += curr_mv; active_units.remove(u)
                             self.logs.append({"date": date, "uid": u['id'], "type": "EXIT", "price": round(p_close, 3), "msg": f"止盈结清 {profit*100:.1f}%", "inventory": len(active_units)})
                     elif p_close < u['avg_cost'] * 0.995: u['status'] = "BUYING"
+                
                 mv += u['shares'] * p_close if u in active_units else 0
+            
             self.history.append(self.total_cash + mv); self.usage_history.append(mv/self.history[-1])
         return {"nav": self.history, "usage": self.usage_history, "logs": self.logs, "total_return": round((self.history[-1]/1000000-1)*100, 2)}
 
@@ -90,10 +114,22 @@ class BacktestEngineV3:
 
 # --- 2. 研究管理器 ---
 class ResearchManager:
-    def __init__(self, data_filename="511090_30年国债ETF_hfq.csv"):
+    def __init__(self, data_filename="511090_30年国债ETF_hfq.csv", aux_filename=None):
         self.base_dir = os.path.dirname(os.path.abspath(__file__))
         data_path = os.path.join(os.path.dirname(self.base_dir), "day", data_filename)
         self.df = pd.read_csv(data_path)
+        
+        # --- Load Aux Data (e.g. 10Y Bond) ---
+        self.aux_df = None
+        if aux_filename:
+            aux_path = os.path.join(os.path.dirname(self.base_dir), "day", aux_filename)
+            if os.path.exists(aux_path):
+                self.aux_df = pd.read_csv(aux_path)
+                self.aux_df['close'] = self.aux_df['收盘']*100
+                print(f"Loaded Aux Data: {aux_filename}")
+            else:
+                print(f"Warning: Aux file {aux_filename} not found.")
+
         # --- 数据预检 ---
         self._preflight_check()
         self.df['close'], self.df['high'], self.df['low'] = self.df['收盘']*100, self.df['最高']*100, self.df['最低']*100
@@ -116,7 +152,7 @@ class ResearchManager:
     def record_experiment(self, strategy_id, name, color, config, params, logic, insight):
         self._validate_sop(strategy_id, logic, insight)
         print(f"执行并固化实验: {name}")
-        engine = BacktestEngineV3(self.df, config, params)
+        engine = BacktestEngineV3(self.df, config, params, self.aux_df)
         res = engine.run()
         snapshot = {
             "id": strategy_id, "name": name, "color": color, "metrics": {"total_return": res["total_return"], "mdd": -2.5},
