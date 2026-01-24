@@ -12,7 +12,6 @@
         } 
         body { font-family: system-ui, sans-serif; margin: 0; background: var(--bg); color: #c9d1d9; overflow-y: auto; } 
         
-        /* 导航栏样式 */
         .nav-bar { 
             background: #010409; border-bottom: 1px solid var(--border); 
             padding: 10px 30px; display: flex; gap: 20px; align-items: center; 
@@ -32,19 +31,16 @@
         .section-title { font-size: 1.2rem; font-weight: 600; color: #fff; margin-bottom: 18px; display: flex; align-items: center; gap: 12px; } 
         .section-title::before { content: ""; width: 4px; height: 1.2rem; background: var(--blue); border-radius: 2px; } 
         
-        /* 排行榜 */
         .leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; padding: 10px 5px; overflow-y: auto; max-height: 350px; flex-shrink: 0; } 
         .rank-card { background: var(--card); padding: 20px; border-radius: 12px; border: 2px solid var(--border); cursor: pointer; transition: 0.2s; position: relative; } 
         .rank-card.active { background: #1c2128; box-shadow: 0 4px 20px rgba(0,0,0,0.4); border-color: var(--blue); } 
         .rank-card h4 { margin: 0; font-size: 0.95rem; color: var(--text-muted); } 
         .rank-card .val { font-size: 2.2rem; font-weight: 800; margin: 10px 0; } 
         
-        /* 图表区 */
         .main-visual { background: var(--card); border-radius: 16px; border: 1px solid var(--border); padding: 30px; } 
         .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; } 
         #chart { width: 100%; height: 600px; } 
         
-        /* 详情面板 */
         .details-grid { display: grid; grid-template-columns: 750px 1fr; gap:30px; }
         .detail-panel { background: var(--card); border-radius: 16px; border: 1px solid var(--border); padding: 25px; display: flex; flex-direction: column; }
         .wiki-section { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 20px; }
@@ -52,21 +48,42 @@
         .param-item { background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
         .param-item label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
         .param-item span { font-weight: 600; color: var(--blue); }
-        .eval-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .eval-item label { color: var(--gold); font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 10px; }
-        .eval-item ul { margin: 0; padding-left: 18px; font-size: 0.85rem; color: #c9d1d9; line-height: 1.6; }
         
-        /* 流水表格 */
-        .logs-wrapper { overflow-x: auto; }
+        /* 评价报告布局：单行展示 */
+        .eval-grid { display: flex; flex-direction: column; gap: 20px; }
+        .eval-item { background: rgba(255,255,255,0.02); padding: 15px; border-radius: 10px; border-left: 3px solid var(--gold); }
+        .eval-item label { color: var(--gold); font-size: 0.9rem; font-weight: 700; display: block; margin-bottom: 10px; }
+        .eval-item ul { margin: 0; padding-left: 20px; font-size: 0.9rem; color: #c9d1d9; line-height: 1.7; }
+        
+        /* 迭代假设模块复位 */
+        .next-hypothesis { 
+            background: rgba(88,166,255,0.08); 
+            border: 1px dashed var(--blue); 
+            padding: 20px; 
+            border-radius: 12px; 
+            margin-top: 10px;
+        }
+        .next-hypothesis label { color: var(--blue); font-weight: 800; font-size: 0.95rem; display: block; margin-bottom: 10px; }
+        .next-hypothesis p { margin: 0; font-size: 0.9rem; color: #fff; line-height: 1.6; }
+
+        /* 流水表格：固定窗口，全向滚动 */
+        .logs-wrapper { 
+            overflow: auto; 
+            max-height: 1200px; /* 能够容纳约 40 条数据的高度 */
+            border: 1px solid var(--border); 
+            border-radius: 12px; 
+            background: #0d1117;
+        }
         .logs-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        .logs-table th { text-align: left; padding: 12px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+        .logs-table thead { position: sticky; top: 0; background: #161b22; z-index: 10; shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        .logs-table th { text-align: left; padding: 15px 12px; color: var(--text-muted); border-bottom: 2px solid var(--border); }
         .logs-table td { padding: 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        
         .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
         .badge.ENTRY { background: rgba(63,185,80,0.15); color: var(--green); }
         .badge.REBUY { background: rgba(219,171,9,0.15); color: var(--gold); }
         .badge.EXIT { background: rgba(248,81,73,0.15); color: var(--red); }
         .badge.PURIFY { background: rgba(88,166,255,0.15); color: var(--blue); }
-        .badge.SKIP { background: #30363d; color: var(--text-muted); }
 
         .detail-tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; border: 1px solid var(--border); background: var(--card); font-size: 0.9rem; transition: 0.2s; white-space: nowrap; } 
         .detail-tab.active { border-bottom-width: 3px; background: #1c2128; color: #fff; } 
@@ -177,15 +194,15 @@
                     <div class="wiki-section">
                         <h4>多维评价报告</h4>
                         <div class="eval-grid">
-                            <div class="eval-item"><label>策略优势</label><ul>${ev.pros.map(i=>`<li>${i}</li>`).join('')}</ul></div>
-                            <div class="eval-item"><label>策略缺点</label><ul>${ev.cons.map(i=>`<li>${i}</li>`).join('')}</ul></div>
-                            <div class="eval-item"><label>揭示风险</label><ul>${ev.risks.map(i=>`<li>${i}</li>`).join('')}</ul></div>
-                            <div class="eval-item" style="grid-column: span 2"><label>量化经验</label><p style="color:var(--gold); font-style:italic">"${ev.lessons}"</p></div>
+                            <div class="eval-item"><label>💡 策略优势</label><ul>${ev.pros.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+                            <div class="eval-item"><label>❌ 策略缺点</label><ul>${ev.cons.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+                            <div class="eval-item"><label>⚠️ 揭示风险</label><ul>${ev.risks.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+                            <div class="eval-item" style="border-left-color:var(--gold)"><label>📘 量化经验</label><p style="color:var(--gold); font-style:italic; margin:0; font-size:0.9rem">"${ev.lessons}"</p></div>
                         </div>
                     </div>
-                    <div class="wiki-section" style="border-bottom:none">
-                        <h4>下一进化假设</h4>
-                        <div style="background:rgba(88,166,255,0.1); border:1px dashed var(--blue); padding:15px; border-radius:10px; color:var(--blue); font-size:0.9rem">${ev.next}</div>
+                    <div class="next-hypothesis">
+                        <label>🚀 下一迭代进化假设</label>
+                        <p>${ev.next}</p>
                     </div>`;
             } else {
                 document.getElementById('wiki').style.display = "none"; 

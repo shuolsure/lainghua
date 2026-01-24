@@ -40,9 +40,9 @@ class BacktestEngineV3:
 
             if len(active_units) < self.params["n_units"] and self.total_cash >= self.params["unit_size"]:
                 if s3 < self.params["entry_threshold"]: 
-                    self.add_unit(p_close, date, f"埋伏：S3({s3*100:.2f}%) 触碰阈值。", active_list=active_units, use_fission=eff_fiss)
+                    self.add_unit(p_close, date, f"埋伏：S3({s3*100:.2f}%) 触碰阈值({self.params['entry_threshold']*100:.2f}%)。", active_list=active_units, use_fission=eff_fiss)
                 elif eff_chase and s5 > self.params["chase_threshold"]: 
-                    self.add_unit(p_close, date, f"突击：S5({s5*100:.2f}%) 动能突破。", active_list=active_units, use_fission=eff_fiss)
+                    self.add_unit(p_close, date, f"突击：S5({s5*100:.2f}%) 动能突破({self.params['chase_threshold']*100:.2f}%)。", active_list=active_units, use_fission=eff_fiss)
             
             mv = 0
             for u in list(active_units):
@@ -94,7 +94,6 @@ class ResearchManager:
         self.base_dir = os.path.dirname(os.path.abspath(__file__))
         self.frequency = frequency
         
-        # 切换至统一的 date 文件夹并更新默认文件名
         if not data_filename:
             data_filename = {
                 'day': "511090_daily_post.csv",
@@ -111,25 +110,20 @@ class ResearchManager:
         self.dates = self.df['timestamp'].tolist()
 
     def _standardize_data(self, df):
-        """宇宙适配器：高度兼容新旧字段"""
         df = df.copy()
-        # 1. 时间列识别 (支持新数据源的 date/time)
         time_cols = ['date', 'time', '日期', 'timestamp', 'Unnamed: 0']
         for col in time_cols:
             if col in df.columns:
                 df.rename(columns={col: 'timestamp'}, inplace=True); break
         
-        # 2. OHLC 列识别
         col_map = {
             '开盘': 'open', '最高': 'high', '最低': 'low', '收盘': 'close',
             'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close'
         }
         df.rename(columns=col_map, inplace=True)
         
-        # 3. 统一量级 (针对 1.0 基准的数据进行补偿)
         for col in ['open', 'high', 'low', 'close']:
             df[col] = df[col].astype(float)
-            # 只有均值小于 10 的（如 1.0 基准的旧日线）才执行 *100
             if df[col].mean() < 10: df[col] = df[col] * 100
             
         return df[['timestamp', 'open', 'high', 'low', 'close']]
@@ -142,7 +136,20 @@ class ResearchManager:
         if isinstance(obj, list): return [self._clean_json(x) for x in obj]
         return obj
 
+    def _validate_sop(self, strategy_id, logic, insight):
+        """丰富度校验红线：确保复盘不缩水"""
+        if strategy_id == "00_BENCH": return
+        if len(logic.get("steps", [])) < 3: 
+            raise ValueError(f"SOP拒绝: {strategy_id} 逻辑链(steps)描述不足3条")
+        if len(insight.get("pros", [])) < 2: 
+            raise ValueError(f"SOP拒绝: {strategy_id} 策略优势(pros)描述不足2条")
+        if not insight.get("lessons") or len(insight.get("lessons")) < 10:
+            raise ValueError(f"SOP拒绝: {strategy_id} 量化经验(lessons)深度不足")
+
     def record_experiment(self, strategy_id, name, color, config, base_params, logic, insight):
+        # 重新激活 SOP 校验
+        self._validate_sop(strategy_id, logic, insight)
+        
         full_params = {
             "n_units": 20, "unit_size": 20000, "cash_rate": 0.03,
             "stop_start": 0.015, "stop_init": 0.005, "stop_expand": 0.2,
@@ -151,7 +158,7 @@ class ResearchManager:
         }
         full_params.update(base_params)
         
-        print(f"[{self.frequency.upper()}] 使用统一数据源计算: {name}")
+        print(f"[{self.frequency.upper()}] 正在运行: {name}")
         engine = BacktestEngineV3(self.df, config, full_params, frequency=self.frequency)
         res = engine.run()
         
