@@ -3,168 +3,85 @@ import os
 
 base_path = os.path.dirname(os.path.abspath(__file__))
 
-# --- 核心频率配置文件 (时空常数) ---
+# --- 频率常数定义 ---
 FREQ_PROFILES = {
     'day':   {"entry_threshold": -0.006, "chase_threshold": 0.01,  "grid_step": 0.015, "purify_buffer": 0.0},
     '30min': {"entry_threshold": -0.003, "chase_threshold": 0.005, "grid_step": 0.008, "purify_buffer": 0.001},
     '15min': {"entry_threshold": -0.002, "chase_threshold": 0.003, "grid_step": 0.005, "purify_buffer": 0.001}
 }
 
-def run_rich_migration():
+V_CAPTURE_PARAMS = {
+    'day':   {"v_entry_threshold": -0.01,   "aux_threshold": -0.002, "v_profit_target": 0.01,  "max_hold_bars": 3},
+    '30min': {"v_entry_threshold": -0.004,  "aux_threshold": -0.001, "v_profit_target": 0.005, "max_hold_bars": 8},
+    '15min': {"v_entry_threshold": -0.0025, "aux_threshold": -0.001, "v_profit_target": 0.003, "max_hold_bars": 16}
+}
+
+def run_evolution():
     for freq, freq_params in FREQ_PROFILES.items():
-        print(f"\n>>> 正在启动 [{freq.upper()}] 宇宙的深度研究固化...")
-        mgr = ResearchManager(frequency=freq)
+        print(f"\n>>> 启动 [{freq.upper()}] 宇宙进化链...")
+        aux_file = f"511260_{freq}.csv" if freq != 'day' else "511260_daily_post.csv"
+        mgr = ResearchManager(frequency=freq, aux_filename=aux_file)
 
         # 00: 静态基准
-        mgr.record_experiment(
-            "00_BENCH", "00: 静态基准", "#8b949e", {}, freq_params,
-            {
-                "title": "Beta 底座配置",
-                "steps": [
-                    "【1. 复制波动】按 30% 名义本金比例配置 30Y 国债 ETF 底仓。",
-                    "【2. 现金增益】剩余 70% 资金存放于非风险账户，结算 3% 年化收益。",
-                    "【3. 零动操作】回测期间不进行任何调仓，作为所有 Alpha 策略的原始参照物。"
-                ]
-            },
-            {
-                "summary": f"该基准揭示了在 {freq} 维度下，纯粹的债券持有成本与现金收益的平衡点。",
-                "pros": ["零摩擦成本", "绝对平滑的风险溢价体现"],
-                "cons": ["资金利用率极低", "完全错失盘中/波段波动收益"],
-                "risks": ["系统性利率单边上行风险"],
-                "lessons": "基准是量化研究的照妖镜，任何无法跑赢 30% 市值暴露的逻辑都应被淘汰。",
-                "next": "通过 AMNS 原子化分治提高资金利用率。"
-            }
-        )
+        mgr.record_experiment("00_BENCH", "00: 静态基准", "#8b949e", {}, freq_params, 
+            {"steps": ["复制30%市值对标", "现金管理结算3%利息", "全周期不进行任何调仓"]}, 
+            {"summary": "参照系。", "pros": ["零摩擦","稳定"], "cons": ["利用率低"],"risks":["利率风险"],"lessons":"一切Alpha的基石。","next":"原子化分治"})
 
         # 01: 非对称提纯
-        mgr.record_experiment(
-            "01_ASYM", "01: 非对称提纯", "#58a6ff", {"asymmetric_purify": True}, freq_params,
-            {
-                "title": "趋势加持下的纯化保护",
-                "steps": [
-                    "【1. 埋伏信号】观测到 S3 指标跌破频率阈值时开启左侧补仓线程。",
-                    "【2. 趋势过滤】在价格反弹至成本线时，引入 Slope10 判别趋势强度。",
-                    "【3. 非对称提纯】若 Slope10 > 0（牛市），则放弃减仓，保留低位筹码追求更高涨幅。"
-                ],
-                "evolution": "核心进化：从‘机械化回本即卖’进化为‘顺势留仓’，实现了对单边行情的爆发性捕捉。"
-            },
-            {
-                "summary": "通过对‘提纯动作’的条件化抑制，显著提升了在上升通道中的持仓水位。",
-                "pros": ["有效保留牛市筹码", "利用高频维度的微观反弹完成了初步的均价平摊"],
-                "cons": ["若判断为假突破，则会面临重仓深套的风险"],
-                "risks": ["Slope10 指标在震荡市中的频繁钝化"],
-                "lessons": "在确定性上涨中，筹码的价值远高于现金的流动性。",
-                "next": "针对踏空风险，设计右侧强动能追涨模块。"
-            }
-        )
-
+        mgr.record_experiment("01_ASYM", "01: 非对称提纯", "#58a6ff", {"asymmetric_purify":True}, freq_params, 
+            {"steps":["实时监测S3跌幅","反弹回本时引入趋势判断","牛市环境下停止提纯减仓"]}, 
+            {"summary":"顺势留仓逻辑。","pros":["主升浪捕捉","摊平持仓均价"],"cons":["假突破风险"],"risks":["指标钝化"],"lessons":"趋势强时筹码比现金值钱。","next":"动能追涨"})
+        
         # 02: 动能追涨
-        mgr.record_experiment(
-            "02_CHASE", "02: 动能追涨", "#3fb950", {"momentum_chase": True}, freq_params,
-            {
-                "title": "全天候动能捕获器",
-                "steps": [
-                    "【1. 双轨并行】同时运行左侧埋伏信号（S3）与右侧突破信号（S5）。",
-                    "【2. 强动能触发】当 S5 超过频率对应的 chase_threshold 时，判定为强趋势爆发。",
-                    "【3. 突击进场】不等待回调，直接以当前价格开启新线程，确保资金不闲置。"
-                ]
-            },
-            {
-                "summary": "解决了在极强债牛中‘补不到货’的痛点，通过右侧入场大幅拉高了资金占用率。",
-                "pros": ["资金周转率最高", "能完整吃到加速段的利润"],
-                "cons": ["在高位横盘震荡中容易被反复‘打脸’", "增加了交易笔数"],
-                "risks": ["尖峰时刻入场导致的瞬间最大回撤"],
-                "lessons": "债市动能具有强惯性，右侧入场是捕捉极端单边Alpha的高效手段。",
-                "next": "利用盈利单元产生的浮盈作为保险，进行仓位裂变。"
-            }
-        )
+        mgr.record_experiment("02_CHASE", "02: 动能追涨", "#3fb950", {"momentum_chase":True}, freq_params, 
+            {"steps":["捕捉S5强动能向上突破","全天候自动化仓位管理","高周转率执行右侧进场"]}, 
+            {"summary":"解决空仓痛点。","pros":["周转率高","吃到加速段"],"cons":["高位接盘"],"risks":["波动反转"],"lessons":"债市动能具有强惯性。","next":"盈利裂变"})
 
         # 03: 盈利裂变
-        mgr.record_experiment(
-            "03_FISS", "03: 盈利裂变", "#d2a8ff", {"profit_fission": True}, freq_params,
-            {
-                "title": "赢家加注逻辑实验",
-                "steps": [
-                    "【1. 实时风控】监控当前账户中处于 PROFITING 状态的单元数量。",
-                    "【2. 裂变触发】当盈利单元 > 3 个时，判定当前处于极佳盈利环境。",
-                    "【3. 规模放大】新开启单元的单笔规模自动放大至 1.5 倍，实现复利博弈。"
-                ]
-            },
-            {
-                "summary": "利用‘赢家逻辑’实现非线性增长，净值曲线在牛市加速段呈现出明显的斜率上扬。",
-                "pros": ["数学优势极大：用赚来的钱去博更大的利", "在保持最大回撤基本不变的前提下显著提升收益"],
-                "cons": ["后期单笔交易对总净值的影响力过大"],
-                "risks": ["系统性流动性衰竭时，大额头寸难以迅速出逃"],
-                "lessons": "量化的终极复利不在于本金的堆积，而在于‘盈利期加注’的胆略。",
-                "next": "引入自适应网格，解决固定步长的机械化缺陷。"
-            }
-        )
+        mgr.record_experiment("03_FISS", "03: 盈利裂变", "#d2a8ff", {"profit_fission":True}, freq_params, 
+            {"steps":["实时计算账户盈利单元数","当盈利单元大于3时触发裂变","新开单元规模自动放大至1.5倍"]}, 
+            {"summary":"复利加注实验。","pros":["数学优势极大","加速收益斜率"],"cons":["单笔风险增加"],"risks":["系统性踩踏"],"lessons":"复利是赢家加注的结果。","next":"波动率网格"})
 
         # 04: 波动率网格
-        mgr.record_experiment(
-            "04_GRID", "04: 波动率网格", "#fac858", {"atr_grid": True}, freq_params,
-            {
-                "title": "基于 ATR 的呼吸网格",
-                "steps": [
-                    "【1. 波动测量】通过过去 10 根 K 线的 ATR 指标实时感知市场呼吸。",
-                    "【2. 动态步长】补仓间距不再固定，而是锚定 1.2 * ATR / Price。",
-                    "【3. 弹性补仓】波动大时加宽网格防止过早耗尽资金，波动小时缩窄网格捕捉微观波段。"
-                ]
-            },
-            {
-                "summary": "实现了参数与市场的‘共振’，在高频维度下显著减少了无效的、过密的机械补仓。",
-                "pros": ["极强的防御属性", "能有效应对‘阴跌’和‘急跌’交替的市场环境"],
-                "cons": ["在反弹初期可能因为步长设置过厚而错失摊薄机会"],
-                "risks": ["ATR 指标滞后导致的步长调整失灵"],
-                "lessons": "波动率是市场的呼吸，量化参数只有随之律动，才能在长跑中生存。",
-                "next": "整合所有模组，构建基于状态机的全自适应系统。"
-            }
-        )
+        mgr.record_experiment("04_GRID", "04: 波动率网格", "#fac858", {"atr_grid":True}, freq_params, 
+            {"steps":["通过ATR实时感知市场波动","网格补仓间距动态对齐ATR","根据波动率厚度弹性调整步长"]}, 
+            {"summary":"呼吸式网格。","pros":["抗阴跌力强","减少无效交易"],"cons":["反弹响应慢"],"risks":["指标滞后"],"lessons":"参数应随市场呼吸。","next":"状态自适应"})
 
         # 05: 状态自适应
-        mgr.record_experiment(
-            "05_REGIME", "05: 状态自适应", "#ee6666", {"regime_switch": True}, freq_params,
-            {
-                "title": "多模态全逻辑集成系统",
-                "steps": [
-                    "【1. 状态判别】全天候扫描市场 Regime（由 Slope10 和 ATR 交叉决定）。",
-                    "【2. 模组切换】趋势强时开启追涨+裂变，震荡时回归提纯+网格。",
-                    "【3. 全球治理】所有逻辑钩子（Slot）根据当前宇宙常数自动调整精度。"
-                ]
-            },
-            {
-                "summary": "目前的逻辑完备版，试图通过状态机切换解决‘一个逻辑无法适配所有季节’的终极难题。",
-                "pros": ["自适应能力极强", "在三套数据集上表现出的回撤一致性极佳"],
-                "cons": ["逻辑复杂度最高，调试与解释成本增加"],
-                "risks": ["在状态切换临界点出现的逻辑摆动损耗"],
-                "lessons": "没有万能策略，只有完美适配当前状态的规则。量化研究的终点是寻找‘元规则’。",
-                "next": "设计针对高水位下的系统性风险断路器。"
-            }
-        )
+        mgr.record_experiment("05_REGIME", "05: 状态自适应", "#ee6666", {"regime_switch":True}, freq_params, 
+            {"steps":["利用Slope10判定大趋势环境","根据环境自动切换进攻/防御模组","全插槽逻辑根据宇宙常数自动对齐"]}, 
+            {"summary":"全天候系统。","pros":["适应性广","曲线一致性"],"cons":["逻辑复杂"],"risks":["频繁切换成本"],"lessons":"寻找元规则是终点。","next":"全局断路器"})
 
         # 06: 全局断路器
+        mgr.record_experiment("06_BREAKER", "06: 全局断路器", "#73c0de", {"global_safety":True, "momentum_chase":True}, freq_params, 
+            {"steps":["监控总体持仓水位警戒线","侦测极端趋势反转的卖压信号","强制牺牲末位入场单元换取流动性"]}, 
+            {"summary":"生存保障。","pros":["防系统性崩塌","换取流动性"],"cons":["止损摩擦"],"risks":["断路器过敏"],"lessons":"生存是进化的唯一前提。","next":"日内深V捕捉"})
+
+        # 07: 日内深V捕捉
+        v_params = freq_params.copy()
+        v_params.update(V_CAPTURE_PARAMS[freq])
         mgr.record_experiment(
-            "06_BREAKER", "06: 全局断路器", "#73c0de", {"global_safety": True, "momentum_chase": True}, freq_params,
+            "07_V_SHAPE", "07: 深V捕捉器", "#ff7675", 
+            {"v_capture": True}, v_params,
             {
-                "title": "宏观总水位风险阀门",
+                "title": "跨标的日内反转逻辑",
                 "steps": [
-                    "【1. 水位监控】实时监控已开启的原子单元总数（水位）。",
-                    "【2. 极端侦测】当水位 > 15 且 S20 出现趋势反转信号时，判定为债灾。 ",
-                    "【3. 牺牲机制】强制清空末位入场的 5 个单元，不计成本换取现金流动性。"
+                    "【1. 偏离触发】监控30Y跌幅是否超过频率设定的极值。",
+                    "【2. 锚点确认】引入10Y债作为宏观基石，过滤掉同步下杀。",
+                    "【3. 时间锁定】入场后开启硬止盈与日内持仓时间锁双重保护。"
                 ]
             },
             {
-                "summary": "针对极端系统性风险（债灾）设计的‘最后一道保险’，通过局部牺牲换取全局安全。",
-                "pros": ["极端崩塌下的卓越保护力", "防止了全仓深套导致的研究停滞"],
-                "cons": ["在深度洗盘但未反转的情况下，会产生‘割肉在底座’的假止损成本"],
-                "risks": ["断路器阈值过敏导致的利润大幅回吐"],
-                "lessons": "在大级别的风险面前，局部最优必须服从整体安全。生存是进化的唯一前提。",
-                "next": "跨标的组合轮动与日内深V反转专项研究。"
+                "summary": "针对15min级别非理性踩踏的收割。 ",
+                "pros": ["时间风险极低", "跨标的确认增加了确定性"],
+                "cons": ["错过同步下杀的反弹"],
+                "risks": ["高频滑点磨损"],
+                "lessons": "深V是高频宇宙的独有Alpha。",
+                "next": "多因子非线性融合。"
             }
         )
 
         mgr.build_lab_page()
 
 if __name__ == "__main__":
-    run_rich_migration()
-    print("\n✅ V5.1 丰富叙事复盘全量固化完成！")
+    run_evolution()

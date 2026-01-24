@@ -8,7 +8,7 @@
         :root { 
             --bg: #0d1117; --card: #161b22; --border: #30363d; 
             --text-muted: #8b949e; --blue: #58a6ff; --green: #3fb950; 
-            --gold: #dbab09; --red: #f85149; 
+            --gold: #dbab09; --red: #f85149; --purple: #d2a8ff;
         } 
         body { font-family: system-ui, sans-serif; margin: 0; background: var(--bg); color: #c9d1d9; overflow-y: auto; } 
         
@@ -22,10 +22,7 @@
             font-weight: 500; padding: 5px 12px; border-radius: 6px; transition: 0.2s; 
         }
         .nav-item:hover { color: #fff; background: var(--border); }
-        .nav-item.active { 
-            color: var(--blue); background: rgba(88,166,255,0.1); 
-            border: 1px solid var(--blue); 
-        }
+        .nav-item.active { color: var(--blue); background: rgba(88,166,255,0.1); border: 1px solid var(--blue); }
 
         .app-container { padding: 30px; max-width: 1800px; margin: 0 auto; display: flex; flex-direction: column; gap: 35px; } 
         .section-title { font-size: 1.2rem; font-weight: 600; color: #fff; margin-bottom: 18px; display: flex; align-items: center; gap: 12px; } 
@@ -49,39 +46,30 @@
         .param-item label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
         .param-item span { font-weight: 600; color: var(--blue); }
         
-        /* 评价报告布局：单行展示 */
         .eval-grid { display: flex; flex-direction: column; gap: 20px; }
         .eval-item { background: rgba(255,255,255,0.02); padding: 15px; border-radius: 10px; border-left: 3px solid var(--gold); }
         .eval-item label { color: var(--gold); font-size: 0.9rem; font-weight: 700; display: block; margin-bottom: 10px; }
         .eval-item ul { margin: 0; padding-left: 20px; font-size: 0.9rem; color: #c9d1d9; line-height: 1.7; }
         
-        /* 迭代假设模块复位 */
-        .next-hypothesis { 
-            background: rgba(88,166,255,0.08); 
-            border: 1px dashed var(--blue); 
-            padding: 20px; 
-            border-radius: 12px; 
-            margin-top: 10px;
+        /* 🚀 实验假设模块专用样式 */
+        .hypothesis-box { 
+            background: rgba(210, 168, 255, 0.05); 
+            border: 1px solid rgba(210, 168, 255, 0.2); 
+            padding: 30px; border-radius: 16px; margin-top: 20px;
         }
-        .next-hypothesis label { color: var(--blue); font-weight: 800; font-size: 0.95rem; display: block; margin-bottom: 10px; }
-        .next-hypothesis p { margin: 0; font-size: 0.9rem; color: #fff; line-height: 1.6; }
+        .hypo-header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; color: var(--purple); font-weight: 800; font-size: 1.1rem; }
+        .hypo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .hypo-section h5 { color: var(--purple); margin: 0 0 10px 0; font-size: 0.95rem; }
+        .hypo-section p, .hypo-section li { font-size: 0.9rem; color: #c9d1d9; line-height: 1.6; margin: 5px 0; }
 
-        /* 流水表格：固定窗口，全向滚动 */
-        .logs-wrapper { 
-            overflow: auto; 
-            max-height: 1200px; /* 能够容纳约 40 条数据的高度 */
-            border: 1px solid var(--border); 
-            border-radius: 12px; 
-            background: #0d1117;
-        }
+        .logs-wrapper { overflow: auto; max-height: 1200px; border: 1px solid var(--border); border-radius: 12px; background: #0d1117; }
         .logs-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        .logs-table thead { position: sticky; top: 0; background: #161b22; z-index: 10; shadow: 0 2px 10px rgba(0,0,0,0.5); }
+        .logs-table thead { position: sticky; top: 0; background: #161b22; z-index: 10; }
         .logs-table th { text-align: left; padding: 15px 12px; color: var(--text-muted); border-bottom: 2px solid var(--border); }
         .logs-table td { padding: 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
         
         .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
         .badge.ENTRY { background: rgba(63,185,80,0.15); color: var(--green); }
-        .badge.REBUY { background: rgba(219,171,9,0.15); color: var(--gold); }
         .badge.EXIT { background: rgba(248,81,73,0.15); color: var(--red); }
         .badge.PURIFY { background: rgba(88,166,255,0.15); color: var(--blue); }
 
@@ -91,7 +79,7 @@
 </head>
 <body>
     <div class="nav-bar">
-        <div style="font-weight: 800; color: #fff; margin-right: 20px; font-size: 1.1rem;">LAB V5.0</div>
+        <div style="font-weight: 800; color: #fff; margin-right: 20px; font-size: 1.1rem;">LAB V5.2</div>
         <a href="lab_v5_day.html" class="nav-item {{NAV_DAY}}">Day Universe</a>
         <a href="lab_v5_30min.html" class="nav-item {{NAV_30M}}">30min Universe</a>
         <a href="lab_v5_15min.html" class="nav-item {{NAV_15M}}">15min Universe</a>
@@ -135,6 +123,12 @@
                     </div>
                 </div>
             </div>
+            
+            <!-- 🚀 实验假设模块 -->
+            <div class="hypothesis-box" id="hypo_container">
+                <div class="hypo-header">🧪 专项实验进化假设 (Experimental Hypothesis)</div>
+                <div class="hypo-grid" id="hypo_content"></div>
+            </div>
         </section>
     </div>
 
@@ -171,10 +165,11 @@
             tabHtml += `<div style="margin-left:auto; padding:8px 20px; border-radius:6px; cursor:pointer; background:#21262d; border:1px solid var(--gold); color:var(--gold)" onclick="toggleMode()">📜 进化编年史</div>`;
             document.getElementById('tabs').innerHTML = tabHtml;
 
+            const s = RAW[curId];
             if(mode === "WIKI") {
                 document.getElementById('wiki').style.display = "block"; 
                 document.getElementById('chronicle').style.display = "none";
-                const s = RAW[curId]; const p = s.params; const logic = s.logic; const ev = s.insight;
+                const p = s.params; const logic = s.logic; const ev = s.insight;
                 document.getElementById('wiki').innerHTML = `
                     <div class="wiki-section">
                         <h2 style="color:${s.color}; margin:0">${s.name}</h2>
@@ -189,7 +184,6 @@
                             <div class="param-item"><label>现金年化</label><span>${p.cash_rate*100}%</span></div>
                         </div>
                         <ul style="font-size:0.85rem; color:#8b949e; line-height:1.8">${logic.steps.map(t=>`<li>${t}</li>`).join('')}</ul>
-                        ${logic.evolution ? `<div style="background:rgba(88,166,255,0.05); border:1px dashed ${s.color}; padding:15px; border-radius:10px; margin-top:15px; font-size:0.85rem; color:${s.color}; line-height:1.6">${logic.evolution}</div>` : ''}
                     </div>
                     <div class="wiki-section">
                         <h4>多维评价报告</h4>
@@ -199,11 +193,21 @@
                             <div class="eval-item"><label>⚠️ 揭示风险</label><ul>${ev.risks.map(i=>`<li>${i}</li>`).join('')}</ul></div>
                             <div class="eval-item" style="border-left-color:var(--gold)"><label>📘 量化经验</label><p style="color:var(--gold); font-style:italic; margin:0; font-size:0.9rem">"${ev.lessons}"</p></div>
                         </div>
-                    </div>
-                    <div class="next-hypothesis">
-                        <label>🚀 下一迭代进化假设</label>
-                        <p>${ev.next}</p>
                     </div>`;
+                
+                // 渲染实验假设模块
+                if(s.hypothesis) {
+                    const h = s.hypothesis;
+                    document.getElementById('hypo_container').style.display = "block";
+                    document.getElementById('hypo_content').innerHTML = `
+                        <div class="hypo-section"><h5>🎯 目前假设与验证目标</h5><p>${h.goal}</p></div>
+                        <div class="hypo-section"><h5>📐 方案设计逻辑</h5><p>${h.design}</p></div>
+                        <div class="hypo-section"><h5>⚙️ 参数设计依据 (Why)</h5><ul>${h.params_why.map(li=>`<li>${li}</li>`).join('')}</ul></div>
+                        <div class="hypo-section"><h5>🧪 预期回测反馈</h5><p>${h.expectation}</p></div>`;
+                } else {
+                    document.getElementById('hypo_container').style.display = "none";
+                }
+
             } else {
                 document.getElementById('wiki').style.display = "none"; 
                 document.getElementById('chronicle').style.display = "block";
@@ -213,7 +217,6 @@
                         <tbody>${IDS.map(id => `<tr><td>${RAW[id].name}</td><td style="color:${RAW[id].color}">${RAW[id].metrics.total_return}%</td><td style="font-size:0.75rem">${RAW[id].insight.lessons}</td></tr>`).join('')}</tbody>
                     </table>`;
             }
-            const s = RAW[curId];
             document.getElementById('logs').innerHTML = s.logs.slice().reverse().map(l => `
                 <tr>
                     <td>${l.date}</td>
