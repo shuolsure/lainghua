@@ -10,18 +10,16 @@ class BacktestEngineV3:
         self.df = df.copy()
         self.config = config 
         self.frequency = frequency
-        self.params = params # 这里的 params 已经是经过 ResearchManager 根据频率校准过的
+        self.params = params
         
         self.initial_total = 1000000.0
         self.total_cash = self.initial_total
         self.history, self.usage_history, self.logs = [], [], []
         
-        # 频率感知的现金利息计算
         bars_per_day = {'day': 1, '30min': 8, '15min': 16}.get(frequency, 1)
         self.ct_ret = 0.03 / (252 * bars_per_day)
 
     def run(self):
-        # 统一指标计算
         self.df['S3'] = (self.df['close'] - self.df['close'].shift(3)) / self.df['close'].shift(3)
         self.df['S5'] = (self.df['close'] - self.df['close'].shift(5)) / self.df['close'].shift(5)
         self.df['S10'] = (self.df['close'] - self.df['close'].shift(10)) / self.df['close'].shift(10)
@@ -40,35 +38,30 @@ class BacktestEngineV3:
             eff_asym = self.config.get("asymmetric_purify") or (self.config.get("regime_switch") and is_strong)
             eff_fiss = self.config.get("profit_fission") or (self.config.get("regime_switch") and is_strong)
 
-            # [Entry Logic] 使用频率校准后的阈值
             if len(active_units) < self.params["n_units"] and self.total_cash >= self.params["unit_size"]:
                 if s3 < self.params["entry_threshold"]: 
-                    self.add_unit(p_close, date, f"埋伏：S3({s3*100:.2f}%) 触碰频率阈值。", active_list=active_units, use_fission=eff_fiss)
+                    self.add_unit(p_close, date, f"埋伏：S3({s3*100:.2f}%) 触碰阈值。", active_list=active_units, use_fission=eff_fiss)
                 elif eff_chase and s5 > self.params["chase_threshold"]: 
-                    self.add_unit(p_close, date, f"突击：S5({s5*100:.2f}%) 强动能突破。", active_list=active_units, use_fission=eff_fiss)
+                    self.add_unit(p_close, date, f"突击：S5({s5*100:.2f}%) 动能突破。", active_list=active_units, use_fission=eff_fiss)
             
-            # --- Unit Life Cycle Management ---
             mv = 0
             for u in list(active_units):
                 curr_mv = u['shares'] * p_close
-                
                 if u['status'] == "BUYING":
-                    # 补仓步长校准
                     step = (atr * 1.2 / p_close) if self.config.get("atr_grid") else self.params["grid_step"]
                     if p_close < u['avg_cost'] * (1 - step) and self.total_cash >= self.params["unit_size"]:
                         u['shares'] += self.params["unit_size"] / p_close; self.total_cash -= self.params["unit_size"]
                         u['buy_count'] += 1; u['avg_cost'] = (u['avg_cost'] * (u['buy_count']-1) + p_close) / u['buy_count']
-                        self.logs.append({"date": date, "uid": u['id'], "type": "REBUY", "price": round(p_close, 3), "msg": f"补仓：摊平成本至 {u['avg_cost']:.2f}", "inventory": len(active_units)})
+                        self.logs.append({"date": date, "uid": u['id'], "type": "REBUY", "price": round(p_close, 3), "msg": f"补仓：成本摊平至 {u['avg_cost']:.2f}", "inventory": len(active_units)})
                     
                     if p_close >= u['avg_cost']:
                         if eff_asym and s10 > 0: u['status'] = "PROFITING"
                         elif u['buy_count'] > 1:
-                            # 提纯逻辑在高频下增加“最小反弹保护”：p_close 必须超过均价一定比例才提纯，防止高频震荡磨损
                             purify_trigger = u['avg_cost'] * (1 + self.params.get("purify_buffer", 0))
                             if p_close >= purify_trigger:
                                 self.total_cash += (u['shares'] - (self.params["unit_size"]/p_close)) * p_close
                                 u['shares'] = self.params["unit_size"]/p_close; u['buy_count'] = 1
-                                self.logs.append({"date": date, "uid": u['id'], "type": "PURIFY", "price": round(p_close, 3), "msg": "提纯：回收补仓金。", "inventory": len(active_units)})
+                                self.logs.append({"date": date, "uid": u['id'], "type": "PURIFY", "price": round(p_close, 3), "msg": "提纯：回收资金。", "inventory": len(active_units)})
                                 u['status'] = "PROFITING"; u['max_mv'] = u['shares'] * p_close
                         else:
                             u['status'] = "PROFITING"; u['max_mv'] = u['shares'] * p_close
@@ -82,7 +75,6 @@ class BacktestEngineV3:
                             self.total_cash += curr_mv; active_units.remove(u)
                             self.logs.append({"date": date, "uid": u['id'], "type": "EXIT", "price": round(p_close, 3), "msg": f"结清：止盈 {profit*100:.1f}%", "inventory": len(active_units)})
                     elif p_close < u['avg_cost'] * 0.995: u['status'] = "BUYING"
-                
                 mv += u['shares'] * p_close if u in active_units else 0
             
             self.history.append(self.total_cash + mv); self.usage_history.append(mv/self.history[-1])
@@ -102,15 +94,15 @@ class ResearchManager:
         self.base_dir = os.path.dirname(os.path.abspath(__file__))
         self.frequency = frequency
         
-        # 默认数据关联
+        # 切换至统一的 date 文件夹并更新默认文件名
         if not data_filename:
             data_filename = {
-                'day': "511090_30年国债ETF_hfq.csv",
+                'day': "511090_daily_post.csv",
                 '30min': "511090_30min.csv",
                 '15min': "511090_15min.csv"
             }.get(frequency)
         
-        data_path = os.path.join(os.path.dirname(self.base_dir), "day", data_filename)
+        data_path = os.path.join(os.path.dirname(self.base_dir), "date", data_filename)
         raw_df = pd.read_csv(data_path)
         self.df = self._standardize_data(raw_df)
         
@@ -119,29 +111,26 @@ class ResearchManager:
         self.dates = self.df['timestamp'].tolist()
 
     def _standardize_data(self, df):
-        """宇宙适配器：统一不同数据集的列名与格式"""
+        """宇宙适配器：高度兼容新旧字段"""
         df = df.copy()
-        # 1. 识别时间列
-        time_cols = ['日期', 'timestamp', 'date', 'Unnamed: 0']
-        found_time = False
+        # 1. 时间列识别 (支持新数据源的 date/time)
+        time_cols = ['date', 'time', '日期', 'timestamp', 'Unnamed: 0']
         for col in time_cols:
             if col in df.columns:
-                df.rename(columns={col: 'timestamp'}, inplace=True)
-                found_time = True; break
-        if not found_time: df.rename(columns={df.columns[0]: 'timestamp'}, inplace=True)
+                df.rename(columns={col: 'timestamp'}, inplace=True); break
         
-        # 2. 识别 OHLC 列
+        # 2. OHLC 列识别
         col_map = {
             '开盘': 'open', '最高': 'high', '最低': 'low', '收盘': 'close',
             'Open': 'open', 'High': 'high', 'Low': 'low', 'Close': 'close'
         }
         df.rename(columns=col_map, inplace=True)
         
-        # 3. 统一量级与类型
+        # 3. 统一量级 (针对 1.0 基准的数据进行补偿)
         for col in ['open', 'high', 'low', 'close']:
             df[col] = df[col].astype(float)
-            # 如果是 100 基准的数据，统一乘以 100 以对齐 V3 逻辑
-            if df[col].mean() < 500: df[col] = df[col] * 100
+            # 只有均值小于 10 的（如 1.0 基准的旧日线）才执行 *100
+            if df[col].mean() < 10: df[col] = df[col] * 100
             
         return df[['timestamp', 'open', 'high', 'low', 'close']]
 
@@ -154,17 +143,15 @@ class ResearchManager:
         return obj
 
     def record_experiment(self, strategy_id, name, color, config, base_params, logic, insight):
-        """注入频率感知后的精度参数"""
-        # 默认参数矩阵
         full_params = {
             "n_units": 20, "unit_size": 20000, "cash_rate": 0.03,
             "stop_start": 0.015, "stop_init": 0.005, "stop_expand": 0.2,
             "entry_threshold": -0.006, "chase_threshold": 0.01, "grid_step": 0.015,
-            "purify_buffer": 0.0 # 默认无提纯保护
+            "purify_buffer": 0.0
         }
         full_params.update(base_params)
         
-        print(f"[{self.frequency.upper()}] 正在运行: {name}")
+        print(f"[{self.frequency.upper()}] 使用统一数据源计算: {name}")
         engine = BacktestEngineV3(self.df, config, full_params, frequency=self.frequency)
         res = engine.run()
         
@@ -190,7 +177,6 @@ class ResearchManager:
         tpl_path = os.path.join(self.base_dir, "template.html")
         with open(tpl_path, 'r', encoding='utf-8') as f: tpl = f.read()
         
-        # 排序与渲染
         bench = [s for s in all_snapshots if s['id'] == '00_BENCH']
         others = sorted([s for s in all_snapshots if s['id'] != '00_BENCH'], key=lambda x: x['id'])
         
