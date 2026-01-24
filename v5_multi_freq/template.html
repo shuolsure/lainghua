@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>量化进化实验室 V5 - {{CUR_FREQ}}</title>
+    <script src="static/echarts.min.js"></script>
+    <style>
+        :root { 
+            --bg: #0d1117; --card: #161b22; --border: #30363d; 
+            --text-muted: #8b949e; --blue: #58a6ff; --green: #3fb950; 
+            --gold: #dbab09; --red: #f85149; 
+        } 
+        body { font-family: system-ui, sans-serif; margin: 0; background: var(--bg); color: #c9d1d9; overflow-y: auto; } 
+        
+        /* 导航栏样式 */
+        .nav-bar { 
+            background: #010409; border-bottom: 1px solid var(--border); 
+            padding: 10px 30px; display: flex; gap: 20px; align-items: center; 
+            position: sticky; top: 0; z-index: 100; 
+        }
+        .nav-item { 
+            color: var(--text-muted); text-decoration: none; font-size: 0.9rem; 
+            font-weight: 500; padding: 5px 12px; border-radius: 6px; transition: 0.2s; 
+        }
+        .nav-item:hover { color: #fff; background: var(--border); }
+        .nav-item.active { 
+            color: var(--blue); background: rgba(88,166,255,0.1); 
+            border: 1px solid var(--blue); 
+        }
+
+        .app-container { padding: 30px; max-width: 1800px; margin: 0 auto; display: flex; flex-direction: column; gap: 35px; } 
+        .section-title { font-size: 1.2rem; font-weight: 600; color: #fff; margin-bottom: 18px; display: flex; align-items: center; gap: 12px; } 
+        .section-title::before { content: ""; width: 4px; height: 1.2rem; background: var(--blue); border-radius: 2px; } 
+        
+        /* 排行榜 */
+        .leaderboard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; padding: 10px 5px; overflow-y: auto; max-height: 350px; flex-shrink: 0; } 
+        .rank-card { background: var(--card); padding: 20px; border-radius: 12px; border: 2px solid var(--border); cursor: pointer; transition: 0.2s; position: relative; } 
+        .rank-card.active { background: #1c2128; box-shadow: 0 4px 20px rgba(0,0,0,0.4); border-color: var(--blue); } 
+        .rank-card h4 { margin: 0; font-size: 0.95rem; color: var(--text-muted); } 
+        .rank-card .val { font-size: 2.2rem; font-weight: 800; margin: 10px 0; } 
+        
+        /* 图表区 */
+        .main-visual { background: var(--card); border-radius: 16px; border: 1px solid var(--border); padding: 30px; } 
+        .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; } 
+        #chart { width: 100%; height: 600px; } 
+        
+        /* 详情面板 */
+        .details-grid { display: grid; grid-template-columns: 750px 1fr; gap:30px; }
+        .detail-panel { background: var(--card); border-radius: 16px; border: 1px solid var(--border); padding: 25px; display: flex; flex-direction: column; }
+        .wiki-section { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 20px; }
+        .param-matrix { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 15px; }
+        .param-item { background: var(--bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+        .param-item label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; }
+        .param-item span { font-weight: 600; color: var(--blue); }
+        .eval-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .eval-item label { color: var(--gold); font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 10px; }
+        .eval-item ul { margin: 0; padding-left: 18px; font-size: 0.85rem; color: #c9d1d9; line-height: 1.6; }
+        
+        /* 流水表格 */
+        .logs-wrapper { overflow-x: auto; }
+        .logs-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .logs-table th { text-align: left; padding: 12px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+        .logs-table td { padding: 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        .badge { padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; }
+        .badge.ENTRY { background: rgba(63,185,80,0.15); color: var(--green); }
+        .badge.REBUY { background: rgba(219,171,9,0.15); color: var(--gold); }
+        .badge.EXIT { background: rgba(248,81,73,0.15); color: var(--red); }
+        .badge.PURIFY { background: rgba(88,166,255,0.15); color: var(--blue); }
+        .badge.SKIP { background: #30363d; color: var(--text-muted); }
+
+        .detail-tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; border: 1px solid var(--border); background: var(--card); font-size: 0.9rem; transition: 0.2s; white-space: nowrap; } 
+        .detail-tab.active { border-bottom-width: 3px; background: #1c2128; color: #fff; } 
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <div style="font-weight: 800; color: #fff; margin-right: 20px; font-size: 1.1rem;">LAB V5.0</div>
+        <a href="lab_v5_day.html" class="nav-item {{NAV_DAY}}">Day Universe</a>
+        <a href="lab_v5_30min.html" class="nav-item {{NAV_30M}}">30min Universe</a>
+        <a href="lab_v5_15min.html" class="nav-item {{NAV_15M}}">15min Universe</a>
+    </div>
+
+    <div class="app-container">
+        <section>
+            <div class="section-title">策略进化战力排行</div>
+            <div class="leaderboard-grid" id="board"></div>
+        </section>
+
+        <section class="main-visual">
+            <div class="toolbar">
+                <div class="section-title" style="margin:0">全景观测分析 ({{CUR_FREQ}})</div>
+                <div style="display:flex;gap:15px;align-items:center;background:var(--bg);padding:8px 16px;border-radius:10px;border:1px solid var(--border)">
+                    <input type="date" id="ds" style="background:transparent;border:none;color:#fff;color-scheme:dark"> 至 
+                    <input type="date" id="de" style="background:transparent;border:none;color:#fff;color-scheme:dark">
+                </div>
+            </div>
+            <div id="chart"></div>
+        </section>
+
+        <section>
+            <div class="section-title">细节实验室</div>
+            <div id="tabs" style="display:flex; gap:10px; margin-bottom:20px; overflow-x:auto"></div>
+            <div class="details-grid">
+                <div class="detail-panel">
+                    <h3>综合百科 & 回测评价</h3>
+                    <div class="panel-content" id="wiki"></div>
+                    <div class="panel-content" id="chronicle" style="display:none"></div>
+                </div>
+                <div class="detail-panel">
+                    <h3>多维执行流水</h3>
+                    <div class="logs-wrapper">
+                        <table class="logs-table">
+                            <thead>
+                                <tr><th>日期</th><th>单元</th><th>动作</th><th>价格</th><th>水位</th><th>执行详情</th></tr>
+                            </thead>
+                            <tbody id="logs"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const RAW = {{REG_JSON}}; 
+        const DATES = {{DATE_JSON}};
+        let IDS = Object.keys(RAW); 
+        let activeIds = ["00_BENCH", IDS[IDS.length-1]]; 
+        let curId = IDS[IDS.length-1]; 
+        let mode = "WIKI";
+
+        const myChart = echarts.init(document.getElementById('chart'), 'dark');
+        const dsInput = document.getElementById('ds'); 
+        const deInput = document.getElementById('de');
+        
+        dsInput.value = DATES[0].split(' ')[0]; 
+        deInput.value = DATES[DATES.length-1].split(' ')[0];
+
+        function updateUI() {
+            document.getElementById('board').innerHTML = IDS.map(id => {
+                const s = RAW[id]; const active = activeIds.includes(id);
+                return `<div class="rank-card ${active?'active':''}" style="border-color:${active?s.color:''}" onclick="toggle('${id}')">
+                    <h4>${s.name}</h4>
+                    <div class="val" style="color:${s.color}">${s.metrics.total_return}%</div>
+                    <div style="font-size:0.8rem; color:var(--red)">MDD: ${s.metrics.mdd}%</div>
+                </div>`;
+            }).join('');
+
+            let tabHtml = activeIds.map(id => `
+                <div class="detail-tab ${curId===id?'active':''}" 
+                     style="border-bottom-color:${curId===id?RAW[id].color:''}; color:${curId===id?RAW[id].color:''}" 
+                     onclick="setCur('${id}')">${RAW[id].name}</div>
+            `).join('');
+            tabHtml += `<div style="margin-left:auto; padding:8px 20px; border-radius:6px; cursor:pointer; background:#21262d; border:1px solid var(--gold); color:var(--gold)" onclick="toggleMode()">📜 进化编年史</div>`;
+            document.getElementById('tabs').innerHTML = tabHtml;
+
+            if(mode === "WIKI") {
+                document.getElementById('wiki').style.display = "block"; 
+                document.getElementById('chronicle').style.display = "none";
+                const s = RAW[curId]; const p = s.params; const logic = s.logic; const ev = s.insight;
+                document.getElementById('wiki').innerHTML = `
+                    <div class="wiki-section">
+                        <h2 style="color:${s.color}; margin:0">${s.name}</h2>
+                        <p style="font-size:0.95rem; line-height:1.6">${ev.summary}</p>
+                    </div>
+                    <div class="wiki-section">
+                        <h4>核心参数矩阵</h4>
+                        <div class="param-matrix">
+                            <div class="param-item"><label>单笔规模</label><span>${p.unit_size}</span></div>
+                            <div class="param-item"><label>补仓阈值</label><span>${p.grid_step*100}%</span></div>
+                            <div class="param-item"><label>止盈开启</label><span>${p.stop_start*100}%</span></div>
+                            <div class="param-item"><label>现金年化</label><span>${p.cash_rate*100}%</span></div>
+                        </div>
+                        <ul style="font-size:0.85rem; color:#8b949e; line-height:1.8">${logic.steps.map(t=>`<li>${t}</li>`).join('')}</ul>
+                        ${logic.evolution ? `<div style="background:rgba(88,166,255,0.05); border:1px dashed ${s.color}; padding:15px; border-radius:10px; margin-top:15px; font-size:0.85rem; color:${s.color}; line-height:1.6">${logic.evolution}</div>` : ''}
+                    </div>
+                    <div class="wiki-section">
+                        <h4>多维评价报告</h4>
+                        <div class="eval-grid">
+                            <div class="eval-item"><label>策略优势</label><ul>${ev.pros.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+                            <div class="eval-item"><label>策略缺点</label><ul>${ev.cons.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+                            <div class="eval-item"><label>揭示风险</label><ul>${ev.risks.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+                            <div class="eval-item" style="grid-column: span 2"><label>量化经验</label><p style="color:var(--gold); font-style:italic">"${ev.lessons}"</p></div>
+                        </div>
+                    </div>
+                    <div class="wiki-section" style="border-bottom:none">
+                        <h4>下一进化假设</h4>
+                        <div style="background:rgba(88,166,255,0.1); border:1px dashed var(--blue); padding:15px; border-radius:10px; color:var(--blue); font-size:0.9rem">${ev.next}</div>
+                    </div>`;
+            } else {
+                document.getElementById('wiki').style.display = "none"; 
+                document.getElementById('chronicle').style.display = "block";
+                document.getElementById('chronicle').innerHTML = `
+                    <table style="width:100%; border-collapse:collapse">
+                        <thead><tr style="color:var(--text-muted)"><th>策略</th><th>收益</th><th>核心心得</th></tr></thead>
+                        <tbody>${IDS.map(id => `<tr><td>${RAW[id].name}</td><td style="color:${RAW[id].color}">${RAW[id].metrics.total_return}%</td><td style="font-size:0.75rem">${RAW[id].insight.lessons}</td></tr>`).join('')}</tbody>
+                    </table>`;
+            }
+            const s = RAW[curId];
+            document.getElementById('logs').innerHTML = s.logs.slice().reverse().map(l => `
+                <tr>
+                    <td>${l.date}</td>
+                    <td><span style="color:${s.color}">#${l.uid.toString().padStart(2,'0')}</span></td>
+                    <td><span class="badge ${l.type}">${l.type}</span></td>
+                    <td>${l.price.toFixed(2)}</td>
+                    <td style="color:var(--blue)">${l.inventory}/20</td>
+                    <td style="color:#8b949e; font-size:0.8rem">${l.msg}</td>
+                </tr>`).join('');
+            renderChart();
+        }
+
+        function toggle(id) {
+            if(id==="00_BENCH") return; 
+            const i = activeIds.indexOf(id); 
+            if(i>-1 && activeIds.length>1) activeIds.splice(i,1); 
+            else if(i===-1) activeIds.push(id);
+            curId = activeIds[activeIds.length-1]; 
+            updateUI();
+        }
+
+        function setCur(id) { curId = id; updateUI(); }
+        function toggleMode() { mode = (mode==="WIKI"?"CHRONICLE":"WIKI"); updateUI(); }
+
+        function renderChart() {
+            const series = []; 
+            activeIds.forEach(id => {
+                const s = RAW[id]; const isB = id === '00_BENCH';
+                series.push({
+                    name:s.name, type:'line', data:s.nav, showSymbol:false, 
+                    lineStyle:{width:isB?1.5:4, color:s.color, type:isB?'dashed':'solid', opacity:isB?0.5:1}
+                });
+                series.push({
+                    name:id+'占用', type:'line', xAxisIndex:1, yAxisIndex:1, data:s.usage, showSymbol:false, 
+                    areaStyle:{opacity:0.1, color:s.color}, lineStyle:{color:s.color, width:1.5}
+                });
+            });
+            myChart.setOption({
+                backgroundColor:'transparent', 
+                tooltip:{trigger:'axis', axisPointer:{link:{xAxisIndex:'all'}}},
+                grid:[{left:'60', right:'30', height:'62%', top:'30'}, {left:'60', right:'30', height:'15%', top:'80%'}],
+                xAxis:[
+                    {type:'category', data:DATES, axisLine:{lineStyle:{color:'#30363d'}}, min:dsInput.value, max:deInput.value}, 
+                    {type:'category', data:DATES, gridIndex:1, axisLabel:{show:false}, min:dsInput.value, max:deInput.value}
+                ],
+                yAxis:[
+                    {scale:true, splitLine:{lineStyle:{color:'#21262d'}}}, 
+                    {scale:true, gridIndex:1, max:1, axisLabel:{show:false}, splitLine:{show:false}}
+                ],
+                series: series, 
+                dataZoom: []
+            }, true);
+        }
+
+        dsInput.onchange = deInput.onchange = renderChart; 
+        updateUI(); 
+        window.onresize = myChart.resize;
+    </script>
+</body>
+</html>
